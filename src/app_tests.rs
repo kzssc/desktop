@@ -3047,3 +3047,90 @@ fn a_row_names_two_people_the_user_last_and_counts_the_rest() {
         ]
     );
 }
+
+/// A mailbox just shown, nothing open, with the switch on and only the fourth and fifth
+/// rows unread.
+fn space_idle(cx: &mut gpui::VisualTestContext, nimbra: &Entity<Nimbra>) -> Vec<usize> {
+    nimbra.update(cx, |n, cx| {
+        n.settings.space_next_unread = true;
+        let rows = n.visible();
+        for (at, &row) in rows.iter().enumerate() {
+            n.mails[row].unread = at == 3 || at == 4;
+        }
+        cx.notify();
+        rows
+    })
+}
+
+#[test]
+fn space_with_nothing_open_opens_the_lit_first_unread() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let rows = space_idle(cx, &nimbra);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.space_start(), Some(rows[3]), "lit");
+        assert!(n.reader_waits(), "not opened");
+        assert!(n.mails[rows[3]].unread, "not marked read");
+    });
+    cx.simulate_keystrokes("space");
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.selected, rows[3]);
+        assert!(!n.reader_waits(), "opened");
+    });
+}
+
+#[test]
+fn j_with_nothing_open_starts_at_the_lit_row() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let rows = space_idle(cx, &nimbra);
+    cx.simulate_keystrokes("j");
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), rows[3]);
+}
+
+#[test]
+fn space_with_no_split_opens_the_lit_first_unread_in_the_lists_place() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    nimbra.update(cx, |n, _| {
+        n.look.no_split = true;
+        n.reset_list();
+    });
+    let rows = space_idle(cx, &nimbra);
+    cx.simulate_keystrokes("space");
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.selected, rows[3]);
+        assert!(!n.list_fills(), "the conversation is shown");
+    });
+}
+
+#[test]
+fn space_with_nothing_open_and_nothing_unread_does_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let rows = space_idle(cx, &nimbra);
+    nimbra.update(cx, |n, _| {
+        for &row in &rows {
+            n.mails[row].unread = false;
+        }
+    });
+    cx.simulate_keystrokes("space");
+    assert!(nimbra.read_with(cx, |n, _| n.reader_waits()));
+}
+
+#[test]
+fn space_with_nothing_open_opens_the_top_row_when_it_is_the_unread_one() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    let rows = space_idle(cx, &nimbra);
+    nimbra.update(cx, |n, _| {
+        for (at, &row) in rows.iter().enumerate() {
+            n.mails[row].unread = at == 0;
+        }
+    });
+    cx.simulate_keystrokes("space");
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.selected, rows[0]);
+        assert!(!n.reader_waits(), "opened");
+    });
+}

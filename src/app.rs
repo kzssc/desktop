@@ -4190,9 +4190,13 @@ impl Nimbra {
         if self.picked.len() > 1 {
             return;
         }
-        let Some(row) = self.next_unread_row() else {
-            return;
-        };
+        if let Some(row) = self.next_unread_row() {
+            self.open_unread(row, cx);
+        }
+    }
+
+    /// Opens the unread row `row` for Space, as J would open it.
+    pub(super) fn open_unread(&mut self, row: usize, cx: &mut Context<Self>) {
         self.picked.clear();
         self.pick_end = None;
         self.list_cursor = true;

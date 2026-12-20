@@ -947,9 +947,10 @@ impl Nimbra {
             )
     }
 
-    /// Whether row `i` is lit as the open one (not while several are picked).
-    fn row_selected(&self, i: usize) -> bool {
-        i == self.selected && self.picked.len() < 2 && !self.aimless()
+    /// Whether row `i` is lit (not while several are picked): as the open one, or as
+    /// `start`, the one Space would open (`space_start`).
+    fn row_selected(&self, i: usize, start: Option<usize>) -> bool {
+        start == Some(i) || (i == self.selected && self.picked.len() < 2 && !self.aimless())
     }
 
     /// The colour at the left of a row in a list of several accounts: the one chosen for
@@ -979,7 +980,14 @@ impl Nimbra {
     }
 
     /// Row `i`, `striped` when it is every other one of a striped list.
-    fn row(&self, t: &Theme, i: usize, striped: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn row(
+        &self,
+        t: &Theme,
+        i: usize,
+        striped: bool,
+        start: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let m = &self.mails[i];
         // Snoozed here: a clock (a bell for a reminder) and the day it comes back.
         let snoozed = super::threads::snooze_of(
@@ -989,7 +997,7 @@ impl Nimbra {
             m.id.as_deref(),
         );
         let picked = self.picked.contains(&i);
-        let selected = self.row_selected(i);
+        let selected = self.row_selected(i, start);
         // Make unread mail stand out (Settings › Appearance): unread rows bold, read rows
         // quieter, the unread dot larger.
         let stand_out = self.look.unread_stand_out;
@@ -1899,7 +1907,9 @@ impl Nimbra {
         let separation = self.look.separation;
         let text = self.row_text();
         let striped = striped_rows(slots, range.clone());
-        let lit = |i: usize| self.row_selected(i) || self.picked.contains(&i);
+        // Found once here, not for every row.
+        let start = self.space_start();
+        let lit = |i: usize| self.row_selected(i, start) || self.picked.contains(&i);
         // The section the first entry built is in, for a folding section's rows.
         let mut section = slots[..first].iter().rev().find_map(|s| match *s {
             Slot::Section(section) => Some(section),
@@ -1954,7 +1964,8 @@ impl Nimbra {
                             Slot::Header(age) => group(age).into_any_element(),
                             Slot::Row(i) => {
                                 let striped = separation == Separation::Stripes && striped[n];
-                                self.swipe_row(t, i, self.row(t, i, striped, cx), window, cx)
+                                let row = self.row(t, i, striped, start, cx);
+                                self.swipe_row(t, i, row, window, cx)
                             }
                             // More is on its way: placeholder rows that breathe while the next
                             // page loads (it starts on its own as the end of the list comes near).

@@ -1958,9 +1958,18 @@ impl Nimbra {
 
     /// Space and Shift-Space: the conversation a page further or back. With Space opens the
     /// next unread on (`Settings::space_next_unread`), Space at the bottom opens the next
-    /// unread conversation instead.
+    /// unread conversation instead, and with none open yet, the one lit for it
+    /// (`space_start`).
     pub(super) fn page_message(&mut self, down: bool, cx: &mut Context<Self>) {
         if self.palette || self.pane == Pane::Sidebar || self.visible().is_empty() {
+            return;
+        }
+        // Nothing open to page through.
+        if self.settings.space_next_unread && self.aimless() {
+            if down && let Some(row) = self.space_start() {
+                self.show_list(false, cx);
+                self.open_unread(row, cx);
+            }
             return;
         }
         let handle = &self.reader_scroll;

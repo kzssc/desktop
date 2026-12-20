@@ -1965,7 +1965,7 @@ impl Nimbra {
             return;
         }
         // Nothing open to page through.
-        if self.settings.space_next_unread && self.aimless() {
+        if self.space_lights() {
             if down && let Some(row) = self.space_start() {
                 self.show_list(false, cx);
                 self.open_unread(row, cx);

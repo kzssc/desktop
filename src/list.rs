@@ -947,8 +947,8 @@ impl Nimbra {
             )
     }
 
-    /// Whether row `i` is lit (not while several are picked): as the open one, or as
-    /// `start`, the one Space would open (`space_start`).
+    /// Whether row `i` is lit: as the open one (not while several are picked), or as
+    /// `start`, the one Space would open (`space_start`, only while none is picked).
     fn row_selected(&self, i: usize, start: Option<usize>) -> bool {
         start == Some(i) || (i == self.selected && self.picked.len() < 2 && !self.aimless())
     }
@@ -1840,11 +1840,19 @@ impl Nimbra {
         let row_h = self.row_height();
         let lead = self.pull_lead();
         let view_h = from_screen(self.list_scroll.bounds().size.height);
-        let target = self.pick_end.unwrap_or(self.selected);
+        // The row lit for Space (`space_start`), found once here, not for every row.
+        let start = self.space_start_in(slots);
+        // It comes into view as it lights, once: not again each time it moves on.
+        let lights = start.is_some() && !self.space_revealed.get();
+        if start.is_none() {
+            self.space_revealed.set(false);
+        }
+        let target = start.unwrap_or(self.pick_end.unwrap_or(self.selected));
         if view_h > 0.
-            && self.reveal_row.replace(false)
+            && (self.reveal_row.replace(false) || lights)
             && let Some(k) = slots.iter().position(|s| *s == Slot::Row(target))
         {
+            self.space_revealed.set(start.is_some());
             let top = lead + slot_top(slots, k, row_h);
             let scroll = -from_screen(self.list_scroll.offset().y);
             if let Some(to) = reveal_scroll(top, top + row_h, scroll, view_h) {
@@ -1907,8 +1915,6 @@ impl Nimbra {
         let separation = self.look.separation;
         let text = self.row_text();
         let striped = striped_rows(slots, range.clone());
-        // Found once here, not for every row.
-        let start = self.space_start();
         let lit = |i: usize| self.row_selected(i, start) || self.picked.contains(&i);
         // The section the first entry built is in, for a folding section's rows.
         let mut section = slots[..first].iter().rev().find_map(|s| match *s {

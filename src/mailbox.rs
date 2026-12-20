@@ -253,6 +253,8 @@ impl Nimbra {
         self.list_cursor = false;
         // Nothing is open in a mailbox just shown: the reader waits to be asked.
         self.reader_idle = true;
+        // Its row lit for Space comes into view.
+        self.space_revealed.set(false);
         // A mailbox clicked before, whose list is still being read, is not wanted now.
         self.opening = None;
         if self.mailbox == view || matches!(self.status, Status::SignedOut | Status::SigningIn) {
@@ -342,6 +344,7 @@ impl Nimbra {
         self.undo_nested = None;
         self.picked.clear();
         self.reader_idle = true;
+        self.space_revealed.set(false);
         if self.is_demo() || matches!(self.status, Status::SignedOut | Status::SigningIn) {
             cx.notify();
             return;

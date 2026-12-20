@@ -345,13 +345,31 @@ impl Nimbra {
             }
     }
 
+    /// With Space opens the next unread on, no thread is aimed at, so a row is lit for Space
+    /// instead (`space_start`).
+    pub(super) fn space_lights(&self) -> bool {
+        self.settings.space_next_unread && self.aimless()
+    }
+
     /// With Space opens the next unread on and no thread aimed at, the first unread one
     /// listed: its row is lit, unopened, for Space to open.
     pub(super) fn space_start(&self) -> Option<usize> {
-        if !self.settings.space_next_unread || !self.aimless() {
+        if !self.space_lights() {
             return None;
         }
-        self.visible().into_iter().find(|&i| self.mails[i].unread)
+        self.space_start_in(&self.list_slots(&self.visible()))
+    }
+
+    /// `space_start` among `slots`, the list as shown: the list builds them each frame
+    /// anyway, so it is found from them rather than listed again.
+    pub(super) fn space_start_in(&self, slots: &[super::list::Slot]) -> Option<usize> {
+        if !self.space_lights() {
+            return None;
+        }
+        slots.iter().find_map(|slot| match *slot {
+            super::list::Slot::Row(i) if self.mails[i].unread => Some(i),
+            _ => None,
+        })
     }
 
     /// Beside the list, the reader shows its idle pane: no thread is open in it.
